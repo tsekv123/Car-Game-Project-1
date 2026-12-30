@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dead Mile</title>
+<meta name="claude:search" content="A first-person 3D horror driving game. The player drives a foggy forest road at night, gets out with a flashlight to find parts when the car dies, and hides from a tall thin monster that hunts by sound and light. Looks like a grainy VHS tape. Also: scary game, jump scare game, survival horror.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;900&family=VT323&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+body{color-scheme:dark;background:#030506;color:#d9dccf;font:500 17px/1.5 Overpass,"Segoe UI",sans-serif;overflow:hidden;height:100vh;height:100dvh;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;inset:0;display:none;overflow:auto;padding:clamp(20px,5vw,64px);touch-action:auto}
+.title #title,.over #over,.paused #pause{display:flex;flex-direction:column;justify-content:safe center;align-items:flex-start;gap:18px}
+#title{background:linear-gradient(90deg,#030506e6,#03050699 38%,transparent 68%)}
+#over,#pause{background:#030506e8}
+.panel>*{flex:none;max-width:430px}
+h1{background:#1f4a35;border:3px solid #d9dccf;outline:7px solid #1f4a35;border-radius:9px;padding:20px 24px 11px;margin:7px;font-weight:900;font-size:clamp(38px,7vw,72px);line-height:.95;transform:rotate(-1.4deg)}
+h2{font-weight:900;font-size:38px;line-height:1.05}
+button{font:900 19px/1 Overpass,sans-serif;min-height:52px;padding:17px 28px 12px;border:0;border-radius:7px;background:#e0b23a;color:#14110a;cursor:pointer}
+button:hover{background:#f4c94f}button.plain{background:#2b3431;color:#d9dccf}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.warn{font-size:15px;color:#b4baac}
+.set{display:grid;gap:8px;width:100%}.set label{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px}
+input{accent-color:#e0b23a}input[type=range]{width:180px}input[type=checkbox]{width:24px;height:24px}
+.keys{color:#b4baac;font-size:15px}
+#hud{display:none;pointer-events:none;font-family:VT323,monospace;text-shadow:0 0 6px #000,1px 0 #802,-1px 0 #048}
+.play #hud{display:block}.play.paused #hud{display:none}
+#goal{position:fixed;left:24px;top:20px;font-size:26px;line-height:1.15}
+#sub{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);width:min(90%,680px);text-align:center;font-size:28px;line-height:1.1;opacity:0;transition:opacity .3s}#sub.on{opacity:1}
+#prompt{position:fixed;left:50%;top:57%;transform:translateX(-50%);font-size:25px;text-align:center;opacity:0}#prompt.on{opacity:1}
+.bar{height:5px;background:#0008;margin-top:6px}.bar i{display:block;height:100%;background:#d9dccf}
+#stam{position:fixed;left:50%;bottom:12px;width:180px;transform:translateX(-50%);opacity:0;transition:opacity .4s}
+#pads,#stick{display:none}
+.touch .play #pads{display:block}.touch .play.paused #pads{display:none}
+#pads button{position:fixed;width:74px;height:74px;padding:4px 0 0;border-radius:50%;font-size:14px;background:#1119;color:#d9dccf;border:2px solid #d9dccf88;touch-action:none}
+#pads .lit{background:#e0b23acc;color:#111}#bAct{right:22px;bottom:104px}#bRun{right:108px;bottom:62px}#bSneak{right:22px;bottom:18px}#bLight{right:108px;bottom:148px}
+#pads #bPause{right:14px;top:14px;width:48px;height:48px}
+#stick{position:fixed;width:110px;height:110px;margin:-55px;border:2px solid #d9dccf55;border-radius:50%;pointer-events:none}#knob{position:absolute;inset:31px;border-radius:50%;background:#d9dccf66}
+@media(max-width:600px){#title{justify-content:safe flex-end!important;background:linear-gradient(transparent 12%,#030506e8 58%)}#sub{font-size:23px;bottom:32%}#goal{font-size:22px}}
+@media(max-height:520px){#title{justify-content:flex-start!important;gap:10px;padding:16px 24px}h1{font-size:36px}#sub{bottom:8%;font-size:22px;width:55%}}
+</style>
+</head>
+<body class="title">
+<canvas id="view" aria-label="Dead Mile game view"></canvas>
+<div id="hud"><div id="goal"></div><div id="prompt"><span id="ptext"></span><div class="bar"><i id="pbar"></i></div></div><div id="sub" role="status"></div><div id="stam" class="bar"><i></i></div></div>
+<div id="pads"><button id="bAct">USE</button><button id="bRun">RUN</button><button id="bSneak">SNEAK</button><button id="bLight">LIGHT</button><button id="bPause" aria-label="Pause">II</button></div>
+<div id="stick"><div id="knob"></div></div>
+<section class="panel" id="title">
+<h1>DEAD MILE</h1>
+<p>Two miles of forest road. Your car keeps dying. Something in the trees can hear you.</p>
+<button id="start">Start driving</button>
+<p class="warn">Contains jump scares, sudden loud sounds and flickering light. Headphones and a dark room make it worse.</p>
+<div class="set">
+<label for="vol">Volume <input type="range" id="vol" min="0" max="100"></label>
+<label for="calm">Fewer flashes and less shaking <input type="checkbox" id="calm"></label>
+</div>
+</section>
+<section class="panel" id="pause">
+<h2>Paused</h2>
+<p>It is still out there, but it is being polite.</p>
+<button id="resume">Keep going</button>
+<div class="set"><label for="sens">Look speed <input type="range" id="sens" min="10" max="100"></label></div>
+<p class="keys">W A S D move and drive. Mouse looks. E uses things. F toggles lights. Shift runs. C sneaks. Space brakes. P pauses.</p>
+<button id="quit" class="plain">Quit to title</button>
+</section>
+<section class="panel" id="over">
+<h2>It got a ride home.</h2>
+<p id="stats"></p>
+<p>The scares move every time you play.</p>
+<button id="again">Drive it again</button>
+</section>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>
